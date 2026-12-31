@@ -42,4 +42,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    ondc_callback_timeout_s: float = 10.0  # wait for on_select/on_init/on_confirm
     return Settings()

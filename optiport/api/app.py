@@ -110,7 +110,10 @@ def create_app(settings: Settings | None = None, orchestrator: Orchestrator | No
     async def ondc_callback(action: str, payload: dict):
         if not action.startswith("on_"):
             raise HTTPException(404)
-        receive_callback(action, payload)
+        # TODO: verify the BPP's Authorization signature against its public key in
+        # the ONDC registry before trusting a callback (needed before going live).
+        if not receive_callback(action, payload) and action in ("on_status", "on_update", "on_cancel"):
+            bookings.handle_ondc_update(action, payload)
         return {"message": {"ack": {"status": "ACK"}}}
 
     @app.get("/")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import httpx
 
 from optiport.config import Settings
@@ -97,6 +99,8 @@ class NammaYatriProvider(Provider):
             out.append(
                 base.model_copy(
                     update={
+                        "id": hashlib.sha1(f"{base.id}|{item.bpp_id}|{item.item_id}".encode()).hexdigest()[:12],
+                        "booking_ref": item.booking_ref(),
                         "fare_low": item.price,
                         "fare_high": item.price,
                         "fare_estimate": item.price,

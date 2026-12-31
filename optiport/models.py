@@ -98,6 +98,8 @@ class RideOption(BaseModel):
     source: QuoteSource = QuoteSource.estimate
     confidence: float = 0.6
     deeplink: str | None = None
+    # Channel data needed to book this exact quote (e.g. ONDC bpp/item/transaction ids).
+    booking_ref: dict | None = None
     notes: list[str] = Field(default_factory=list)
     score: float | None = None
     pareto: bool = False

@@ -76,11 +76,11 @@ class FakeBackend(BookingBackend):
     def __init__(self):
         self.placed = []
 
-    async def place(self, option):
+    async def place(self, option, rider):
         self.placed.append(option.id)
         return "prov-123"
 
-    async def cancel(self, ref):
+    async def cancel(self, ref, option):
         pass
 
 
@@ -110,7 +110,8 @@ async def test_unwired_backend_falls_back_to_handoff(settings, orch, store):
     res = await orch.compare(TripRequest(pickup="Indiranagar", drop="Whitefield", providers=["nammayatri"]))
     svc = BookingService(s, store, orch.get_option, orch.requote)
     r = await svc.book(BookingRequest(option_id=res.options[0].id, confirm=True, idempotency_key="c"))
-    assert r.status == "handoff" and "not available yet" in r.message
+    # estimate-only option (no live ONDC quote) → hand off to the app
+    assert r.status == "handoff" and "estimate" in r.message
 
 
 def test_uber_deeplink_has_coordinates():

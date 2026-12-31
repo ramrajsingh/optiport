@@ -72,6 +72,11 @@ class Store:
             r = self.db.execute("SELECT * FROM bookings WHERE id=?", (booking_id,)).fetchone()
         return dict(r) if r else None
 
+    def booking_by_provider_ref(self, ref: str) -> dict | None:
+        with self._lock:
+            r = self.db.execute("SELECT * FROM bookings WHERE provider_ref=?", (ref,)).fetchone()
+        return dict(r) if r else None
+
     def create_booking(self, booking_id: str, key: str, option: dict, channel: str, state: str) -> None:
         now = _now()
         with self._lock, self.db:

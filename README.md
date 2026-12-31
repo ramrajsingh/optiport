@@ -12,7 +12,7 @@ Full specification: [docs/SPEC.md](docs/SPEC.md).
 |---|---|---|
 | 1 | Compare & recommend (API, CLI, web UI, AI agent) | working, estimates from rate cards; live Uber quotes with a server token |
 | 2 | Deep-link hand-off, fare feedback → calibration | working (deep links other than Uber need on-device verification) |
-| 3 | In-app booking (ONDC/Beckn for Namma Yatri, Uber Rides API) | scaffolded: booking service, state machine, audit log, ONDC client + callbacks; provider calls not wired |
+| 3 | In-app booking (ONDC/Beckn for Namma Yatri, Uber Rides API) | ONDC select → init → confirm, status updates and cancel built and tested against a fake BPP; needs ONDC staging registration and callback signature checks. Uber not wired |
 | 4 | Multimodal (metro + last mile) | planned |
 
 ## Quick start
@@ -48,6 +48,7 @@ OpenStreetMap Nominatim + OSRM and rate-card estimates.
 | `OPTIPORT_DB_PATH` | `optiport.db` | SQLite for feedback + bookings |
 | `OPTIPORT_BOOKING_ENABLED` | `false` | Stage 3 in-app booking |
 | `OPTIPORT_ONDC_GATEWAY_URL`, `_SUBSCRIBER_ID`, `_SUBSCRIBER_URL`, `_SIGNING_KEY`, `_UNIQUE_KEY_ID` | – | ONDC BAP registration |
+| `OPTIPORT_ONDC_CALLBACK_TIMEOUT_S` | `10` | Wait for each ONDC on_* callback |
 
 ## API
 
@@ -57,7 +58,7 @@ OpenStreetMap Nominatim + OSRM and rate-card estimates.
 | POST | `/v1/agent` | `{"message": "fastest way to MG Road"}` |
 | GET | `/v1/providers` | providers, products, live/booking capabilities |
 | POST | `/v1/feedback` | actual fare paid → per-provider calibration |
-| POST | `/v1/bookings` | `{"option_id", "confirm": true, "idempotency_key"}` |
+| POST | `/v1/bookings` | `{"option_id", "confirm": true, "idempotency_key", "rider_name", "rider_phone"}` (phone needed for ONDC) |
 | GET | `/v1/bookings/{id}` · POST `/v1/bookings/{id}/cancel` | status + audit trail · cancel |
 | POST | `/ondc/on_*` | ONDC/Beckn callbacks |
 

@@ -74,6 +74,17 @@ later stages, books it.
 - Booking state machine: `QUOTED → CONFIRM_PENDING → REQUESTED → DRIVER_ASSIGNED → ARRIVING → IN_TRIP → COMPLETED | CANCELLED | FAILED`.
 - Safety rails: re-quote immediately before booking; if price moved > X% ask again; explicit rider confirmation for every booking; idempotency keys; cancellation within provider's free window; full audit log.
 
+#### ONDC booking flow (implemented, `optiport/booking/ondc.py` + `OndcBackend`)
+1. Live quotes come from `search → on_search`; each live option carries a `booking_ref` (`bpp_id`, `bpp_uri`, `provider_id`, `item_id`, `fulfillment_id`, `transaction_id`). Estimate-only options have none and are handed off to the app.
+2. On a confirmed booking: `select` → `on_select` gives a firm quote. If it is above the shown fare by more than `reprice_tolerance`, the booking stops (`price_changed`) before any rider data is sent.
+3. `init` sends the rider's name and phone (required; no phone → hand-off) and payment terms (`collected_by: BPP`, `ON-FULFILLMENT`, i.e. pay the driver).
+4. `confirm` echoes the `on_init` order; `on_confirm`'s `order.id` becomes the booking's `provider_ref`.
+5. Each request waits for the callback with the same `message_id` (`OPTIPORT_ONDC_CALLBACK_TIMEOUT_S`, default 10 s). NACKs, `error` payloads, timeouts and callbacks from a different BPP fail the booking.
+6. Unsolicited `on_status` / `on_update` / `on_cancel` pushes move the booking forward by TRV10 fulfillment state (`RIDE_ASSIGNED`, `RIDE_ENROUTE_PICKUP`, `RIDE_ARRIVED_PICKUP`, `RIDE_STARTED`, `RIDE_ENDED`, `RIDE_CANCELLED`). Backward or unknown updates are ignored and audited.
+7. Rider cancel sends `cancel` with the order id and waits for `on_cancel`.
+
+Before going live: register the BAP on the ONDC staging registry, host `/ondc/on_*` on a public HTTPS URL, verify callback signatures against the registry (not done yet), and confirm the state and cancellation-reason codes with Namma Yatri on staging.
+
 ### Stage 4 — Multimodal & personalization (future)
 - Public transit (Namma Metro / BMTC via GTFS) + last-mile ride combinations.
 - Learned preferences, calendar-aware suggestions ("leave by 7:40 for your 8:30 flight").
