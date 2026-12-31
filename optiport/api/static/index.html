@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptiPort — best ride, every time</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e4e4e0; --accent:#0b6e4f; --warn:#9a6700; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151517; --card:#1f1f22; --ink:#ececec; --muted:#9a9aa0; --line:#2e2e33; --accent:#3fb98a; --warn:#e3b341; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { color: var(--muted); margin: 0 0 20px; }
+  form { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
+  input, select { font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  .row { display:flex; gap:10px; grid-column: 1 / -1; align-items:end; flex-wrap: wrap; }
+  .row label { flex:1; min-width: 120px; }
+  button { font:inherit; padding:10px 18px; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.6; }
+  .ask { grid-column: 1 / -1; display:flex; gap:10px; } .ask input { flex:1; }
+  #summary { margin:20px 0 8px; color:var(--muted); }
+  .warn { color: var(--warn); font-size: 13px; margin: 4px 0; }
+  table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  .badge { display:inline-block; font-size:11px; padding:2px 7px; border-radius:99px; border:1px solid var(--accent); color:var(--accent); margin-right:4px; }
+  .src { font-size:11px; color:var(--muted); }
+  .notes { font-size:12px; color:var(--muted); }
+  a.book { color: var(--accent); font-weight:600; text-decoration:none; }
+  #agent { white-space: pre-wrap; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:16px; display:none; }
+  @media (max-width: 640px) { form { grid-template-columns: 1fr; } .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>OptiPort</h1>
+  <p class="sub">Cheapest and fastest ride across Uber, Ola, Namma Yatri, Rapido and Quick Ride.</p>
+
+  <form id="f">
+    <label>From <input name="pickup" required placeholder="Koramangala, Bengaluru" value="Koramangala"></label>
+    <label>To <input name="drop" required placeholder="Kempegowda Airport" value="Kempegowda Airport"></label>
+    <div class="row">
+      <label>Optimise for
+        <select name="optimize"><option value="balanced">Balanced</option><option value="cheapest">Cheapest</option><option value="fastest">Fastest</option></select>
+      </label>
+      <label>When <input type="datetime-local" name="depart_at"></label>
+      <label>Passengers <input type="number" name="passengers" min="1" max="6" value="1"></label>
+      <label style="flex:0 0 auto;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="luggage"> Luggage</label>
+      <button id="go">Compare</button>
+    </div>
+    <div class="ask">
+      <input id="q" placeholder="Or just ask: cheapest way from Indiranagar to the airport at 5am with 2 bags">
+      <button type="button" id="askbtn">Ask</button>
+    </div>
+  </form>
+
+  <div id="agent"></div>
+  <div id="summary"></div>
+  <div id="warnings"></div>
+  <table id="t" hidden>
+    <thead><tr><th>Option</th><th>Fare (₹)</th><th>Pickup</th><th class="hide-sm">Trip</th><th>Total</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function render(res) {
+  const b = res.badges || {};
+  $("#summary").textContent = `${res.route.distance_km} km · ~${Math.round(res.route.duration_min)} min by road (${res.route.source}) · ${res.city}`;
+  $("#warnings").innerHTML = (res.warnings || []).map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join("");
+  const rows = res.options.map(o => {
+    const tags = [o.id === b.cheapest && "Cheapest", o.id === b.fastest && "Fastest", o.id === b.best_value && "Best value"].filter(Boolean)
+      .map(t => `<span class="badge">${t}</span>`).join("");
+    const fare = o.fare_low === o.fare_high ? o.fare_low : `${o.fare_low}–${o.fare_high}`;
+    const book = o.deeplink ? `<a class="book" href="${esc(o.deeplink)}" target="_blank" rel="noopener">Open ${esc(o.provider_name)} ›</a>` : "";
+    return `<tr>
+      <td><strong>${esc(o.product)}</strong> ${tags}<div class="src">${esc(o.vehicle_class)} · ${o.source === "live" ? "live price" : "estimate"}</div>
+          ${o.notes.length ? `<div class="notes">${o.notes.map(esc).join(" · ")}</div>` : ""}</td>
+      <td>${fare}</td><td>${Math.round(o.pickup_eta_min)} min</td><td class="hide-sm">${Math.round(o.trip_duration_min)} min</td>
+      <td><strong>${Math.round(o.total_time_min)} min</strong></td><td>${book}</td></tr>`;
+  }).join("");
+  $("#t tbody").innerHTML = rows;
+  $("#t").hidden = !res.options.length;
+}
+
+$("#f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = { pickup: fd.get("pickup"), drop: fd.get("drop"), optimize: fd.get("optimize"),
+                 passengers: +fd.get("passengers"), luggage: fd.get("luggage") === "on" };
+  if (fd.get("depart_at")) body.depart_at = fd.get("depart_at");
+  $("#go").disabled = true; $("#summary").textContent = "Comparing…";
+  try {
+    const r = await fetch("/v1/compare", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail ? JSON.stringify(j.detail) : r.statusText);
+    render(j);
+  } catch (err) { $("#summary").textContent = "Error: " + err.message; }
+  finally { $("#go").disabled = false; }
+});
+
+$("#askbtn").addEventListener("click", async () => {
+  const msg = $("#q").value.trim(); if (!msg) return;
+  const box = $("#agent"); box.style.display = "block"; box.textContent = "Thinking…";
+  try {
+    const r = await fetch("/v1/agent", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ message: msg }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    box.textContent = j.reply;
+    if (j.result) render(j.result);
+  } catch (err) { box.textContent = "Agent error: " + err.message; }
+});
+</script>
+</body>
+</html>
