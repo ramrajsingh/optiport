@@ -24,12 +24,28 @@ uv venv && uv pip install -e ".[dev]"
 .venv/bin/optiport serve          # web UI at http://127.0.0.1:8000, API docs at /docs
 ```
 
-AI agent (`optiport ask`, `POST /v1/agent`, "Ask" box in the web UI) needs Claude credentials:
+AI agent (`optiport ask`, `POST /v1/agent`, "Ask" box in the web UI) uses Claude by default and needs Claude credentials:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 .venv/bin/optiport ask "cheapest way from Indiranagar to the airport at 5am tomorrow, 2 bags"
 ```
+
+Other LLMs work through any OpenAI-compatible chat API with tool calling
+(install with `uv pip install -e ".[openai]"`). Set the provider and a model id:
+
+| `OPTIPORT_AGENT_PROVIDER` | Endpoint | API key read from |
+|---|---|---|
+| `anthropic` (default) | Claude Messages API | `ant auth login` or `ANTHROPIC_API_KEY` |
+| `openai` | api.openai.com | `OPENAI_API_KEY` |
+| `gemini` | Gemini's OpenAI-compatible endpoint | `GEMINI_API_KEY` |
+| `groq` | api.groq.com | `GROQ_API_KEY` |
+| `openrouter` | openrouter.ai | `OPENROUTER_API_KEY` |
+| `ollama` | localhost:11434 | none |
+| `openai_compatible` | `OPTIPORT_AGENT_BASE_URL` | `OPTIPORT_AGENT_API_KEY` |
+
+`OPTIPORT_AGENT_API_KEY` overrides the key for any provider. For a one-off run:
+`optiport ask "..." --llm ollama --model <model>`.
 
 ## Configuration
 
@@ -43,8 +59,10 @@ OpenStreetMap Nominatim + OSRM and rate-card estimates.
 | `OPTIPORT_ROUTER` | `osrm` | `osrm`, `google` (traffic-aware) or `offline` |
 | `OPTIPORT_GOOGLE_MAPS_API_KEY` | – | for Google geocoding/routing |
 | `OPTIPORT_UBER_SERVER_TOKEN` | – | live Uber price estimates (partner access) |
-| `OPTIPORT_AGENT_MODEL` | `claude-opus-5-6` | model for the NL agent |
-| `OPTIPORT_AGENT_EFFORT` | `low` | effort for the NL agent |
+| `OPTIPORT_AGENT_PROVIDER` | `anthropic` | LLM for the NL agent (see above) |
+| `OPTIPORT_AGENT_MODEL` | `claude-opus-5-6` for Claude | model id; required for non-Claude providers |
+| `OPTIPORT_AGENT_EFFORT` | `low` | Claude effort level |
+| `OPTIPORT_AGENT_BASE_URL`, `OPTIPORT_AGENT_API_KEY` | – | custom endpoint / key for the agent |
 | `OPTIPORT_DB_PATH` | `optiport.db` | SQLite for feedback + bookings |
 | `OPTIPORT_BOOKING_ENABLED` | `false` | Stage 3 in-app booking |
 | `OPTIPORT_ONDC_GATEWAY_URL`, `_SUBSCRIBER_ID`, `_SUBSCRIBER_URL`, `_SIGNING_KEY`, `_UNIQUE_KEY_ID` | – | ONDC BAP registration |

@@ -75,13 +75,22 @@ def compare(
 
 
 @app.command()
-def ask(message: str = typer.Argument(..., help="Plain-language request")):
+def ask(
+    message: str = typer.Argument(..., help="Plain-language request"),
+    llm: str | None = typer.Option(None, "--llm", help="anthropic, openai, gemini, groq, openrouter, ollama or openai_compatible"),
+    model: str | None = typer.Option(None, "--model", help="model id for the chosen LLM provider"),
+):
     """Ask the AI agent, e.g. 'cheapest way from Indiranagar to the airport at 5am'."""
     from optiport.agent import AgentUnavailable, run_agent
+    from optiport.config import get_settings
     from optiport.orchestrator import Orchestrator
 
+    s = get_settings()
+    overrides = {k: v for k, v in {"agent_provider": llm, "agent_model": model}.items() if v}
+    if overrides:
+        s = s.model_copy(update=overrides)
     try:
-        out = asyncio.run(run_agent(message, Orchestrator()))
+        out = asyncio.run(run_agent(message, Orchestrator(s), settings=s))
     except AgentUnavailable as e:
         console.print(f"[red]{e}[/]")
         raise typer.Exit(1)

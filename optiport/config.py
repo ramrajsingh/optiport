@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -24,8 +25,12 @@ class Settings(BaseSettings):
 
     uber_server_token: str | None = None
 
-    agent_model: str = "claude-opus-5-6"
-    agent_effort: str = "low"
+    # NL agent: anthropic (Claude) | openai | gemini | groq | openrouter | ollama | openai_compatible
+    agent_provider: str = "anthropic"
+    agent_model: str | None = None  # default claude-opus-5-6 for anthropic; required for the others
+    agent_effort: str = "low"  # Claude only
+    agent_base_url: str | None = None  # override the provider's endpoint
+    agent_api_key: SecretStr | None = None  # else the provider's usual variable, e.g. OPENAI_API_KEY
 
     # Stage 2
     db_path: str = "optiport.db"
@@ -37,10 +42,10 @@ class Settings(BaseSettings):
     ondc_subscriber_url: str | None = None
     ondc_signing_key: str | None = None  # base64 ed25519 private key
     ondc_unique_key_id: str | None = None
+    ondc_callback_timeout_s: float = 10.0  # wait for on_select/on_init/on_confirm
     reprice_tolerance: float = 0.10  # re-confirm if price moved more than this
 
 
 @lru_cache
 def get_settings() -> Settings:
-    ondc_callback_timeout_s: float = 10.0  # wait for on_select/on_init/on_confirm
     return Settings()

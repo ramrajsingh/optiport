@@ -121,7 +121,7 @@ optiport/
   ranking.py         # scoring, badges, pareto
   orchestrator.py    # compare(), quote fan-out with timeouts
   booking/           # Stage 2 deeplinks, Stage 3 booking service + state machine
-  agent/             # Claude-powered NL agent with tools
+  agent/             # NL agent: shared tools + Claude and OpenAI-compatible backends
   api/               # FastAPI app + static web UI
   cli.py             # Typer CLI
   data/ratecards/    # YAML rate cards per city
@@ -230,8 +230,11 @@ optiport serve --port 8000
 ```
 
 ### NL agent
-Claude (Messages API tool runner, model configurable, default `claude-opus-5-6`
-at low effort) with tools:
+Pluggable LLM backend (`OPTIPORT_AGENT_PROVIDER`):
+- `anthropic` (default): Claude via the Messages API tool runner, default `claude-opus-5-6` at low effort, server-side refusal fallbacks on.
+- `openai`, `gemini`, `groq`, `openrouter`, `ollama`, `openai_compatible`: any OpenAI-compatible chat-completions endpoint with tool calling, driven by a manual tool loop (max 6 rounds). Model id must be set explicitly.
+
+Tools are defined once (`optiport/agent/core.py`) and wrapped per backend:
 - `compare_rides(pickup, drop, optimize, depart_at?, passengers?, luggage?)`
 - `list_providers()`
 - Stage 3: `book_ride(option_id)` — gated: returns a confirmation request; booking only happens after the rider confirms through the API/UI, never on the model's say-so.
